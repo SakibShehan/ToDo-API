@@ -21,3 +21,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path("api/", include("todos.urls")),
 ]
+handler404 = "config.error_views.not_found"
+handler500 = "config.error_views.server_error"

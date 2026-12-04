@@ -1,4 +1,10 @@
 from rest_framework.views import exception_handler
+import logging
+
+from rest_framework.response import Response
+from rest_framework.views import exception_handler
+
+logger = logging.getLogger("todo_api.errors")
 
 
 def _flatten(data):
@@ -17,14 +23,20 @@ def _flatten(data):
         return " ".join(_flatten(item) for item in data)
     return str(data)
 
-
 def custom_exception_handler(exc, context):
-    # Let DRF build its standard response first (it handles 400, 401, 403, 404, 405, ...)
     response = exception_handler(exc, context)
 
+    # Known error (validation, 404, 405, ...) -> reshape into our format
     if response is not None:
         response.data = {
             "error": _flatten(response.data),
             "code": response.status_code,
         }
-    return response
+        return response
+
+    # Unknown error -> log the full details on the server, return a generic message
+    logger.exception("Unhandled exception in %s", context["view"].__class__.__name__)
+    return Response(
+        {"error": "Internal server error", "code": 500},
+        status=500,
+    )
