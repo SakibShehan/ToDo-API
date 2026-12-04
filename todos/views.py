@@ -26,8 +26,13 @@ class TodoListCreateView(generics.ListCreateAPIView):
                 queryset = queryset.filter(is_completed=False)
             else:
                 raise ValidationError({"status": "Must be 'completed' or 'pending'."})
+ 
 
-        # Sorting
+        # searchuing 
+        search = params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(title__icontains=search)
+# Sort by field and order
         sort_by = params.get("sort_by", "created_at")
         order = params.get("order", "desc").lower()
 
