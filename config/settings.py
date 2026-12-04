@@ -26,6 +26,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.RequestLoggingMiddleware",
+    "django.middleware.security.SecurityMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -108,6 +110,7 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
+    
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
@@ -133,3 +136,4 @@ LOGGING = {
         "todo_api.errors": {"handlers": ["console"], "level": "ERROR", "propagate": False},
     },
 }
+
