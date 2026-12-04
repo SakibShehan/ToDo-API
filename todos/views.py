@@ -6,6 +6,10 @@ from .models import Todo
 from .serializers import TodoSerializer
 
 
-class TodoListCreateView(generics.CreateAPIView):
+class TodoListCreateView(generics.ListCreateAPIView):
+    queryset = Todo.objects.all()
+    serializer_class = TodoSerializer
+
+class TodoDetailView(generics.RetrieveAPIView):
     queryset = Todo.objects.all()
     serializer_class = TodoSerializer
