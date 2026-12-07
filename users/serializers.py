@@ -37,3 +37,6 @@ class RegisterSerializer(serializers.Serializer):
             first_name=validated_data["name"],
             password=validated_data["password"],
         )
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
