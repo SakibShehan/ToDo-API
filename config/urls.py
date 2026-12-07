@@ -20,6 +20,7 @@ from django.urls import path,include
 urlpatterns = [
     path('admin/', admin.site.urls),
     path("api/", include("todos.urls")),
+     path("api/auth/", include("users.urls")),
 ]
 handler404 = "config.error_views.not_found"
 handler500 = "config.error_views.server_error"
