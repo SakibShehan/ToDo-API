@@ -14,7 +14,8 @@ class TodoListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         params = self.request.query_params
-        queryset = Todo.objects.all()
+        # Only this user's todos (the only line that changed from Phase 3)
+        queryset = Todo.objects.filter(user=self.request.user)
 
         # Filter by status
         status_param = params.get("status")
@@ -26,13 +27,13 @@ class TodoListCreateView(generics.ListCreateAPIView):
                 queryset = queryset.filter(is_completed=False)
             else:
                 raise ValidationError({"status": "Must be 'completed' or 'pending'."})
- 
 
-        # searchuing 
+        # Search by title (case-insensitive partial match)
         search = params.get("search", "").strip()
         if search:
             queryset = queryset.filter(title__icontains=search)
-# Sort by field and order
+
+        # Sorting
         sort_by = params.get("sort_by", "created_at")
         order = params.get("order", "desc").lower()
 
@@ -42,14 +43,19 @@ class TodoListCreateView(generics.ListCreateAPIView):
             raise ValidationError({"order": "Must be 'asc' or 'desc'."})
 
         prefix = "" if order == "asc" else "-"
-        # "id" is a tie-breaker so pages stay stable when many rows share the same value
         return queryset.order_by(f"{prefix}{sort_by}", f"{prefix}id")
+
+    def perform_create(self, serializer):
+        # The owner comes from the token, never from the request body
+        serializer.save(user=self.request.user)
 
 
 class TodoDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Todo.objects.all()
     serializer_class = TodoSerializer
 
+    def get_queryset(self):
+        # Someone else's todo simply doesn't exist for you -> 404
+        return Todo.objects.filter(user=self.request.user)
+
     def put(self, request, *args, **kwargs):
-        # Treat PUT as a partial update so clients can send only the fields they change
         return self.partial_update(request, *args, **kwargs)

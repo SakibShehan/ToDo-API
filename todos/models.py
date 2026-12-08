@@ -1,7 +1,15 @@
 from django.db import models
+from django.conf import settings
+
+
 
 
 class Todo(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,       # points to whatever user model the project uses
+        on_delete=models.CASCADE,       # deleting a user deletes their todos
+        related_name="todos",           # user.todos.all()
+    )
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")
     is_completed = models.BooleanField(default=False)
