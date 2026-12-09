@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 from datetime import timedelta
-
+import sys
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")          # read .env into environment variables
@@ -148,3 +148,7 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
+
+# Keep test output quiet (the logging tests switch logging on for themselves)
+if "test" in sys.argv:
+    LOGGING["loggers"]["todo_api.requests"]["level"] = "CRITICAL"
