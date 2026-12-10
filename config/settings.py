@@ -12,6 +12,10 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 DEBUG = os.environ.get("DEBUG", "False") == "False"   # safe default: off
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
+# Rate limiting settings
+THROTTLE_RATE_USER = os.environ.get("THROTTLE_RATE_USER", "100/min")
+THROTTLE_RATE_ANON = os.environ.get("THROTTLE_RATE_ANON", "30/min")
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -124,6 +128,14 @@ REST_FRAMEWORK = {
         "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+        "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": THROTTLE_RATE_ANON,
+        "user": THROTTLE_RATE_USER,
+    },
 }
 
 LOGGING = {
@@ -152,3 +164,5 @@ SIMPLE_JWT = {
 # Keep test output quiet (the logging tests switch logging on for themselves)
 if "test" in sys.argv:
     LOGGING["loggers"]["todo_api.requests"]["level"] = "CRITICAL"
+    # Throttle counts must not leak between tests (the throttle tests turn a real cache on)
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
