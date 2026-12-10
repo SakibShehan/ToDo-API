@@ -2,7 +2,23 @@ from django.db import models
 from django.conf import settings
 
 
+class Tag(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tags",
+    )
+    name = models.CharField(max_length=50)
 
+    class Meta:
+        db_table = "tags"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "name"], name="unique_tag_per_user"),
+        ]
+
+    def __str__(self):
+        return self.name
 
 class Todo(models.Model):
     user = models.ForeignKey(
@@ -15,6 +31,7 @@ class Todo(models.Model):
     is_completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)   # set once on creation
     updated_at = models.DateTimeField(auto_now=True)       # refreshed on every save
+    tags = models.ManyToManyField(Tag, related_name="todos", blank=True)
 
     class Meta:
         db_table = "todos"                
