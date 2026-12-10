@@ -1,0 +1,20 @@
+services:
+  api:
+    build: .
+    image: todo-api
+    container_name: todo-api
+    ports:
+      - "8000:8000"            # your-machine-port:container-port
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in your .env file}
+      DEBUG: "False"           # the container behaves like production
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      THROTTLE_RATE_USER: ${THROTTLE_RATE_USER:-5/min}
+      THROTTLE_RATE_ANON: ${THROTTLE_RATE_ANON:-30/min}
+      DB_PATH: /data/db.sqlite3
+    volumes:
+      - todo_data:/data        # the SQLite file lives here and survives restarts
+    restart: unless-stopped
+
+volumes:
+  todo_data:
