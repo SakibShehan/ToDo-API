@@ -1,13 +1,13 @@
-
+from django.db.models import F
+from django.utils import timezone
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 
-from .models import Tag, Todo
+from .models import Priority, Tag, Todo
 from .pagination import TodoPagination
 from .serializers import TagSerializer, TodoSerializer
 
-
-ALLOWED_SORT_FIELDS = ("created_at", "title")
+ALLOWED_SORT_FIELDS = ("created_at", "title", "priority", "due_date")
 
 
 class TodoListCreateView(generics.ListCreateAPIView):
@@ -16,25 +16,32 @@ class TodoListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         params = self.request.query_params
-
-        # Only this user's todos
-        queryset = Todo.objects.filter(
-            user=self.request.user
-        ).prefetch_related("tags")
+        queryset = Todo.objects.filter(user=self.request.user).prefetch_related("tags")
 
         # Filter by status
         status_param = params.get("status")
         if status_param:
             status_param = status_param.lower()
-
             if status_param == "completed":
                 queryset = queryset.filter(is_completed=True)
             elif status_param == "pending":
                 queryset = queryset.filter(is_completed=False)
             else:
-                raise ValidationError({
-                    "status": "Must be 'completed' or 'pending'."
-                })
+                raise ValidationError({"status": "Must be 'completed' or 'pending'."})
+
+        # Filter by priority
+        priority = params.get("priority")
+        if priority:
+            if priority not in [str(value) for value in Priority.values]:
+                raise ValidationError({"priority": "Must be 1 (low), 2 (medium) or 3 (high)."})
+            queryset = queryset.filter(priority=int(priority))
+
+        # Filter overdue (due before today and not completed)
+        overdue = params.get("overdue")
+        if overdue:
+            if overdue.lower() != "true":
+                raise ValidationError({"overdue": "Only 'true' is supported."})
+            queryset = queryset.filter(due_date__lt=timezone.localdate(), is_completed=False)
 
         # Filter by tag
         tag = params.get("tag", "").strip().lower()
@@ -51,20 +58,18 @@ class TodoListCreateView(generics.ListCreateAPIView):
         order = params.get("order", "desc").lower()
 
         if sort_by not in ALLOWED_SORT_FIELDS:
-            raise ValidationError({
-                "sort_by": "Must be 'created_at' or 'title'."
-            })
-
+            raise ValidationError({"sort_by": f"Must be one of: {', '.join(ALLOWED_SORT_FIELDS)}."})
         if order not in ("asc", "desc"):
-            raise ValidationError({
-                "order": "Must be 'asc' or 'desc'."
-            })
+            raise ValidationError({"order": "Must be 'asc' or 'desc'."})
 
-        prefix = "" if order == "asc" else "-"
-        return queryset.order_by(f"{prefix}{sort_by}", f"{prefix}id")
+        if order == "asc":
+            expression, tie_breaker = F(sort_by).asc(nulls_last=True), "id"
+        else:
+            expression, tie_breaker = F(sort_by).desc(nulls_last=True), "-id"
+        # "id" is a tie-breaker so pages stay stable when many rows share the same value
+        return queryset.order_by(expression, tie_breaker)
 
     def perform_create(self, serializer):
-        # The owner comes from the token, never from the request body
         serializer.save(user=self.request.user)
 
 
@@ -72,10 +77,7 @@ class TodoDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = TodoSerializer
 
     def get_queryset(self):
-        # Someone else's todo simply doesn't exist for you -> 404
-        return Todo.objects.filter(
-            user=self.request.user
-        ).prefetch_related("tags")
+        return Todo.objects.filter(user=self.request.user).prefetch_related("tags")
 
     def put(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)

@@ -23,12 +23,23 @@ class TodoSerializer(serializers.ModelSerializer):
         },
     )
     tags = TagNamesField(required=False, max_length=10)
+    is_overdue = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Todo
-        fields = ["id", "title", "description", "is_completed", "tags", "created_at", "updated_at"]
+        fields = [
+            "id", "title", "description", "is_completed",
+            "priority", "due_date", "is_overdue", "tags",
+            "created_at", "updated_at",
+        ]
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {
+            "priority": {
+                "error_messages": {"invalid_choice": "Priority must be 1 (low), 2 (medium) or 3 (high)."}
+            },
+        }
 
+        
     def validate_tags(self, names):
         cleaned = []
         for name in names:
