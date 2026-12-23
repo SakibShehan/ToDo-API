@@ -3,6 +3,10 @@ from rest_framework.test import APITestCase
 
 from config.factories import FAST_HASHERS, make_user
 from todos.models import Todo
+from unittest.mock import patch
+
+from todos.models import Tag
+from todos.views import TagDetailView, TodoDetailView
 
 LIST_URL = "/api/todos"
 
@@ -357,3 +361,32 @@ class ErrorFormatTests(TodoAPITestCase):
         res = self.client.get("/api/nothing-here")
         self.assertEqual(res.status_code, 404)
         self.assertEqual(res.json(), {"error": "Resource not found", "code": 404})
+
+class OwnershipSafetyNetTests(TodoAPITestCase):
+    """If the queryset ever stops being scoped, the object permission must still block access."""
+
+    def test_todo_is_protected_even_if_the_queryset_is_not_scoped(self):
+        bobs = self.make_todo("Bob private", user=self.bob)
+        with patch.object(TodoDetailView, "get_queryset", lambda self: Todo.objects.all()):
+            self.assertEqual(self.client.get(detail_url(bobs.pk)).status_code, 403)
+            self.assertEqual(
+                self.client.put(detail_url(bobs.pk), {"title": "x"}, format="json").status_code, 403
+            )
+            self.assertEqual(self.client.delete(detail_url(bobs.pk)).status_code, 403)
+        bobs.refresh_from_db()
+        self.assertEqual(bobs.title, "Bob private")
+
+    def test_tag_is_protected_even_if_the_queryset_is_not_scoped(self):
+        bobs_tag = Tag.objects.create(user=self.bob, name="bobs")
+        with patch.object(TagDetailView, "get_queryset", lambda self: Tag.objects.all()):
+            self.assertEqual(self.client.get(f"/api/tags/{bobs_tag.pk}").status_code, 403)
+            self.assertEqual(self.client.delete(f"/api/tags/{bobs_tag.pk}").status_code, 403)
+        self.assertTrue(Tag.objects.filter(pk=bobs_tag.pk).exists())
+
+    def test_tags_cannot_be_read_or_renamed_by_another_user(self):
+        bobs_tag = Tag.objects.create(user=self.bob, name="bobs")
+        self.assertEqual(self.client.get(f"/api/tags/{bobs_tag.pk}").status_code, 404)
+        res = self.client.put(f"/api/tags/{bobs_tag.pk}", {"name": "hacked"}, format="json")
+        self.assertEqual(res.status_code, 404)
+        bobs_tag.refresh_from_db()
+        self.assertEqual(bobs_tag.name, "bobs")

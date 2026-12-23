@@ -6,6 +6,9 @@ from rest_framework.exceptions import ValidationError
 from .models import Priority, Tag, Todo
 from .pagination import TodoPagination
 from .serializers import TagSerializer, TodoSerializer
+from rest_framework.permissions import IsAuthenticated
+
+from .permissions import IsOwner
 
 ALLOWED_SORT_FIELDS = ("created_at", "title", "priority", "due_date")
 
@@ -74,6 +77,7 @@ class TodoListCreateView(generics.ListCreateAPIView):
 
 
 class TodoDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [IsAuthenticated, IsOwner]  
     serializer_class = TodoSerializer
 
     def get_queryset(self):
