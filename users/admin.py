@@ -10,6 +10,8 @@ User = get_user_model()
 # Replace Django's default User admin with our version
 admin.site.unregister(User)
 
+# Fields that decide who can do what: only superusers may change them
+PRIVILEGE_FIELDS = ("is_staff", "is_superuser", "groups", "user_permissions")
 
 @admin.register(User)
 class AppUserAdmin(UserAdmin):
@@ -37,3 +39,17 @@ class AppUserAdmin(UserAdmin):
         if queryset.filter(pk=request.user.pk).exists():
             self.message_user(request, "You cannot deactivate your own account.", messages.WARNING)
         self.message_user(request, f"{updated} user(s) deactivated.", messages.SUCCESS)
+        
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        if not request.user.is_superuser:
+            # Staff cannot see, edit, reset the password of, or deactivate superusers
+            queryset = queryset.filter(is_superuser=False)
+        return queryset
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            # Staff cannot grant or remove privileges
+            readonly += list(PRIVILEGE_FIELDS)
+        return readonly
