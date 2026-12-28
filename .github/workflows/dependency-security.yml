@@ -15,7 +15,7 @@ jobs:
     container:
       image: python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned dependencies and scanners
         run: python -m pip install --disable-pip-version-check -r requirements.txt -r requirements-dev.txt
       - name: Audit production dependencies
