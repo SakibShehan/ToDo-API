@@ -1,0 +1,26 @@
+name: Dependency security
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 8 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install pinned dependencies and scanners
+        run: python -m pip install --disable-pip-version-check -r requirements.txt -r requirements-dev.txt
+      - name: Audit production dependencies
+        run: pip-audit -r requirements.txt
+      - name: Audit development dependencies
+        run: pip-audit -r requirements-dev.txt
+      - name: Check for unused dependencies
+        run: deptry . --per-rule-ignores 'DEP002=asgiref|gunicorn|PyJWT|sqlparse'

@@ -47,6 +47,7 @@ todo-api/
 ├── .dockerignore
 ├── .env.example
 ├── requirements.txt
+├── requirements-dev.txt
 └── manage.py
 ```
 
@@ -116,6 +117,18 @@ Set these in `.env` (never commit this file). `.env.example` shows the format.
 Rates use the form `number/unit`, where unit is `sec`, `min`, `hour` or `day`.
 
 ## Running the tests
+
+Install optional development tools to run coverage and dependency scans:
+
+```bash
+pip install -r requirements-dev.txt
+coverage run manage.py test
+pip-audit -r requirements.txt
+pip-audit -r requirements-dev.txt
+deptry . --per-rule-ignores 'DEP002=asgiref|gunicorn|PyJWT|sqlparse'
+```
+
+The dependency security workflow runs these scans on pushes, pull requests, and weekly. Dependabot checks Python, Docker, and GitHub Actions dependencies weekly and proposes update pull requests. The Docker base image is pinned by digest.
 
 ```bash
 python manage.py test              # run everything
