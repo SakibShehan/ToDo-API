@@ -9,6 +9,7 @@ All requests and responses use JSON. Send `Content-Type: application/json` on re
 - [Authentication](#authentication)
 - [Endpoint summary](#endpoint-summary)
 - [Auth endpoints](#auth-endpoints)
+- [Password recovery](#password-recovery)
 - [Todo endpoints](#todo-endpoints)
 - [Tag endpoints](#tag-endpoints)
 - [Errors](#errors)
@@ -25,7 +26,7 @@ Todo and tag endpoints need a JWT **access token** in the `Authorization` header
 Authorization: Bearer <access_token>
 ```
 
-To get one, register an account and then log in. Access tokens last **30 minutes** and refresh tokens last **1 day**. Only the `access` token works on the API: a refresh token is rejected with `401`.
+To get one, register an account and then log in. Access tokens last **30 minutes** and refresh tokens last **1 day**. Refresh tokens rotate on use, and previously used refresh tokens are rejected. Only the `access` token works on the API: a refresh token is rejected with `401`.
 
 Users can only see and change their own todos and tags. Another user's todo or tag returns `404`.
 
@@ -35,6 +36,10 @@ Users can only see and change their own todos and tags. Another user's todo or t
 |---|---|---|---|---|
 | POST | `/api/auth/register` | No | Create an account | 201 |
 | POST | `/api/auth/login` | No | Log in and receive JWT tokens | 200 |
+| POST | `/api/auth/refresh` | Refresh token | Rotate a refresh token | 200 |
+| POST | `/api/auth/logout` | Yes | Revoke your refresh token | 205 |
+| POST | `/api/auth/password-reset` | No | Request password-reset instructions | 202 |
+| POST | `/api/auth/password-reset/confirm` | Reset token | Set a new password | 200 |
 | POST | `/api/todos` | Yes | Create a todo | 201 |
 | GET | `/api/todos` | Yes | List your todos (pagination, filters, search, sorting) | 200 |
 | GET | `/api/todos/{id}` | Yes | Get one todo | 200 |
@@ -120,6 +125,50 @@ Errors: `400` if a field is missing, and `401` for a wrong email or password. Bo
 ```json
 {"error": "Invalid email or password.", "code": 401}
 ```
+
+### POST `/api/auth/refresh`
+
+Send a refresh token received at login. A successful response includes a new access token and a rotated refresh token; the old refresh token can no longer be used.
+
+```json
+{"refresh": "<refresh-token>"}
+```
+
+### POST `/api/auth/logout`
+
+Requires a valid access token and the same user's refresh token. The refresh token is revoked and cannot be used again.
+
+```json
+{"refresh": "<refresh-token>"}
+```
+
+Response `205` with no body.
+
+### Password recovery
+
+#### POST `/api/auth/password-reset`
+
+Request reset instructions by email:
+
+```json
+{"email": "alice@example.com"}
+```
+
+Returns the same `202` response whether or not an active account uses that email. Configure an email backend to deliver the message. Reset tokens expire after one hour and are single-use.
+
+#### POST `/api/auth/password-reset/confirm`
+
+Send the `uid` and `token` from the email with a new password. The new password must pass Django's password validators.
+
+```json
+{
+  "uid": "<uid-from-email>",
+  "token": "<token-from-email>",
+  "new_password": "N3w-Str0ng-Pass-2026"
+}
+```
+
+Successful reset revokes outstanding refresh tokens and invalidates existing access tokens. Invalid, expired, and reused reset tokens return `400`.
 
 ---
 
@@ -362,6 +411,12 @@ Notes:
 |---|---|---|
 | Logged-in users | 5 requests per minute (Small for testing purpose)| user |
 | Anonymous requests (register and login) | 30 requests per minute | IP address |
+| Registration | 5 requests per hour | IP address |
+| Login | 5 requests per minute | IP address |
+| Refresh | 30 requests per minute | IP address |
+| Logout | 10 requests per minute | user |
+| Password reset request | 3 requests per hour | IP address |
+| Password reset confirmation | 5 requests per hour | IP address |
 
 When you go over the limit, the API returns `429` and a `Retry-After` header with the number of seconds to wait:
 
@@ -373,6 +428,7 @@ Retry-After: 42
 ```
 
 The limits can be changed with the `THROTTLE_RATE_USER` and `THROTTLE_RATE_ANON` environment variables.
+Sensitive endpoint limits are configured in `config/settings.py`. Use a shared cache backend when running multiple application instances so throttle counts are shared.
 
 ---
 

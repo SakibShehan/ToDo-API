@@ -99,6 +99,7 @@ class TagListCreateView(generics.ListCreateAPIView):
 
 
 class TagDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [IsAuthenticated, IsOwner]
     serializer_class = TagSerializer
 
     def get_queryset(self):

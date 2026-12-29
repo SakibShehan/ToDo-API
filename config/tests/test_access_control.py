@@ -3,7 +3,12 @@ from django.urls import get_resolver
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 
 # The ONLY API routes allowed to work without a token
-PUBLIC_ROUTES = ("api/auth/register", "api/auth/login")
+PUBLIC_ROUTES = (
+    "api/auth/register",
+    "api/auth/login",
+    "api/auth/refresh",
+    "api/auth/password-reset",
+)
 
 
 def iter_routes(patterns, prefix=""):
