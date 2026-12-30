@@ -18,4 +18,5 @@ urlpatterns = [
         views.PasswordResetConfirmView.as_view(),
         name="auth-password-reset-confirm",
     ),
+    path("logout", views.LogoutView.as_view(), name="auth-logout"),
 ]

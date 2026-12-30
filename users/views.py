@@ -16,6 +16,11 @@ from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle, User
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework_simplejwt.exceptions import TokenError
+
+from config.audit import log_event
 
 from .serializers import (
     LoginSerializer,
@@ -161,3 +166,23 @@ class PasswordResetConfirmView(APIView):
                 BlacklistedToken.objects.get_or_create(token=outstanding_token)
 
         return Response({"detail": "Password has been reset."}, status=status.HTTP_200_OK)
+
+class LogoutView(APIView):
+    """Revokes the refresh token, so it can no longer produce new access tokens."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        raw_token = request.data.get("refresh") if isinstance(request.data, dict) else None
+        if not raw_token:
+            raise ValidationError({"refresh": "This field is required."})
+        try:
+            token = RefreshToken(raw_token)
+        except TokenError:
+            raise ValidationError({"refresh": "Invalid or expired token."})
+        if str(token["user_id"]) != str(request.user.pk):
+            raise ValidationError({"refresh": "Invalid or expired token."})   # not this user's token
+
+        token.blacklist()
+        log_event("auth.logout", request=request, channel="api")
+        return Response(status=status.HTTP_204_NO_CONTENT)

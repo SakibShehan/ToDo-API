@@ -42,7 +42,7 @@ class JWTRotationAndLogoutTests(APITestCase):
             "/api/auth/logout", {"refresh": self.tokens["refresh"]}, format="json"
         )
 
-        self.assertEqual(response.status_code, 205)
+        self.assertEqual(response.status_code, 204)
         self.assertEqual(
             self.client.post(
                 "/api/auth/refresh", {"refresh": self.tokens["refresh"]}, format="json"
