@@ -9,6 +9,9 @@ from .serializers import TagSerializer, TodoSerializer
 from rest_framework.permissions import IsAuthenticated
 
 from .permissions import IsOwner
+from config.audit import log_event
+
+KNOWN_LIST_PARAMS = {"page", "limit", "status", "priority", "overdue", "tag", "search", "sort_by", "order"}
 
 ALLOWED_SORT_FIELDS = ("created_at", "title", "priority", "due_date")
 
@@ -74,6 +77,21 @@ class TodoListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+    
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        log_event(
+            "todo.list",
+            request=request,
+            object_type="todo",
+            filters=sorted(set(request.query_params) & KNOWN_LIST_PARAMS),   # parameter names only, not values
+            result_count=len(response.data["data"]),
+        )
+        return response
+
+    def perform_create(self, serializer):
+        todo = serializer.save(user=self.request.user)
+        log_event("todo.create", request=self.request, object_type="todo", object_id=todo.pk)
 
 
 class TodoDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -85,6 +103,26 @@ class TodoDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def put(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        log_event("todo.read", request=request, object_type="todo", object_id=response.data["id"])
+        return response
+
+    def perform_update(self, serializer):
+        todo = serializer.save()
+        log_event(
+            "todo.update",
+            request=self.request,
+            object_type="todo",
+            object_id=todo.pk,
+            fields=sorted(serializer.validated_data),          # which fields changed, not the new values
+        )
+
+    def perform_destroy(self, instance):
+        todo_id = instance.pk                                  # Django clears pk after delete()
+        instance.delete()
+        log_event("todo.delete", request=self.request, object_type="todo", object_id=todo_id)
 
 
 class TagListCreateView(generics.ListCreateAPIView):
