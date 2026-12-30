@@ -10,3 +10,4 @@ htmlcov/
 docs/
 Dockerfile
 docker-compose.yml
+logs/

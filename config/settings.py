@@ -23,6 +23,8 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 THROTTLE_RATE_USER = os.environ.get("THROTTLE_RATE_USER", "100/min")
 THROTTLE_RATE_ANON = os.environ.get("THROTTLE_RATE_ANON", "30/min")
 
+AUDIT_LOG_DIR = Path(os.environ.get("AUDIT_LOG_DIR", BASE_DIR / "logs"))
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -167,13 +169,23 @@ LOGGING = {
             "format": "{asctime} {levelname} {name} - {message}",
             "style": "{",
         },
+        "audit_json": {"()": "config.logging_utils.JsonAuditFormatter"},
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+        "audit_file": {
+            "class": "config.logging_utils.SecureRotatingFileHandler",
+            "filename": AUDIT_LOG_DIR / "audit.log",
+            "maxBytes": 5 * 1024 * 1024,
+            "backupCount": 10,
+            "encoding": "utf-8",
+            "formatter": "audit_json",
+        },
     },
     "loggers": {
         "todo_api.requests": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "todo_api.errors": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "todo_api.audit": {"handlers": ["audit_file"], "level": "INFO", "propagate": False},
     },
 }
 
@@ -189,4 +201,5 @@ SIMPLE_JWT = {
 if "test" in sys.argv:
     LOGGING["loggers"]["todo_api.requests"]["level"] = "CRITICAL"
     # Throttle counts must not leak between tests (the throttle tests turn a real cache on)
+    LOGGING["handlers"]["audit_file"] = {"class": "logging.NullHandler"}
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
